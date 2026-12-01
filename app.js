@@ -789,7 +789,7 @@
     try { P.frame.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (e) {}
   });
   window.addEventListener("message", (e) => {
-    if (!/youtube(-nocookie)?\.com$/.test(new URL(e.origin || "http://x").hostname)) return;
+    if (e.source !== P.frame.contentWindow || !/^(www\.)?youtube(-nocookie)?\.com$/.test(new URL(e.origin || "http://x").hostname)) return;
     let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (err) { return; }
     const state = d && (d.event === "onStateChange" ? d.info : d.info && d.info.playerState);
     if (state === 0 && !autoTimer && P.overlay.hidden) onEnded();
