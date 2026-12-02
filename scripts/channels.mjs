@@ -60,6 +60,13 @@ export const CHANNELS = [
   ["UCyEd6QBSgat5kkC6svyjudA", "Mark Wiens", "vlogs", "World · food travel"],
   ["UCcAd5Np7fO8SeejB1FVKcYw", "Best Ever Food Review Show", "vlogs", "World · food travel"],
   ["UC4ijq8Cg-8zQKx8OH12dUSw", "Kara and Nate", "vlogs", "World · travel"],
+  ["UCBqUbOUyAsTB7Xc7xQAHWZA", "Bekaar Films", "funny", "Pakistan · comedy sketches"],
+  ["UCeAAx7_N9b_tXCbYW_gsmFA", "Nadir Ali", "funny", "Pakistan · pranks"],
+  ["UC7eHZXheF8nVOfwB2PEslMw", "Ashish Chanchlani Vines", "funny", "India · comedy vines"],
+  ["UCqwUrj10mAEsqezcItqvwEw", "BB Ki Vines", "funny", "India · comedy vines"],
+  ["UC_zEzzq54Rm0iy7lmmZbCIg", "America's Funniest Home Videos", "funny", "World · funny clips"],
+  ["UCPDis9pjXuqyI7RYLJ-TTSA", "FailArmy", "funny", "World · fails"],
+  ["UCRijo3ddMTht_IHyNSNXpNQ", "Dude Perfect", "funny", "World · trick shots & fun"],
   ["UC8IHAQMuiJdY6ALuhG7iU8Q", "FilmRise Movies", "movies", "Free full movies · English"],
   ["UCyoXW-Dse7fURq30EWl_CUA", "Goldmines", "movies", "Free full movies · Hindi"],
   ["UCVFYikepF-avelvuIaQ_lHA", "Popcornflix", "movies", "Free full movies · English"]

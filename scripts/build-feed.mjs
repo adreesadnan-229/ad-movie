@@ -45,7 +45,7 @@ for (const [id, name, cat, lang] of CHANNELS) {
   if (og) img = og[1].replace(/=s\d+[^"]*$/, "=s176-c-k-c0x00ffffff-no-rj");
   let videos = parse(longX, 15);
   if (cat === "movies") videos = videos.filter(v => /full movie|full film|फुल मूवी|डब्ड मूवी/i.test(v.t));  // skip clips and scenes
-  let shorts = parse(shortX, 10).map(({ d, ...x }) => x);
+  let shorts = parse(shortX, cat === "funny" ? 15 : 10).map(({ d, ...x }) => x);
   if (!videos.length && oldById[id]) videos = oldById[id].videos;   // keep last good data
   if (!shorts.length && oldById[id]) shorts = oldById[id].shorts || [];
   out.push({ id, name, cat, lang, img, videos, shorts });
