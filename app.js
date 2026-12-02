@@ -109,7 +109,7 @@
   const keyOf = (it) => `${it.type}:${it.media || ""}:${it.id}`;
   const allowedCh = (c) => !!c && (!kids || KID_CATS.includes(c.cat));
   const allowedShow = (s) => !!s && allowedCh(CH.get(s.ch));
-  const appUrl = (hash) => location.origin + location.pathname + "#" + hash;
+  const appUrl = (path) => location.origin + "/" + path;
   const norm = (s) => (s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 
   /* ---------- watched progress ---------- */
@@ -129,7 +129,7 @@
     return r.json();
   }
   async function loadData() {
-    const [feed, shows] = await Promise.all([getJSON("data/feed.json"), getJSON("data/shows.json").catch(() => ({ shows: [] }))]);
+    const [feed, shows] = await Promise.all([getJSON("/data/feed.json"), getJSON("/data/shows.json").catch(() => ({ shows: [] }))]);
     FEED = feed;
     SHOWS = shows.shows || [];
     SHOWS.forEach(s => SHOW.set(s.id, s));
@@ -156,14 +156,14 @@
   }
   async function loadMovies() {
     if (MOVIES) return MOVIES;
-    try { MOVIES = ((await getJSON("data/movies.json")).movies || []).map(m => ({ type: "yt", ...m, movie: true })); }
+    try { MOVIES = ((await getJSON("/data/movies.json")).movies || []).map(m => ({ type: "yt", ...m, movie: true })); }
     catch (e) { MOVIES = ALL.filter(v => CH.get(v.ch)?.cat === "movies"); }
     return MOVIES;
   }
   async function episodesOf(showId) {
     const s = SHOW.get(showId);
     if (!s) return [];
-    if (!showFiles.has(s.ch)) showFiles.set(s.ch, getJSON(`data/shows/${s.ch}.json`).catch(() => { showFiles.delete(s.ch); return {}; }));
+    if (!showFiles.has(s.ch)) showFiles.set(s.ch, getJSON(`/data/shows/${s.ch}.json`).catch(() => { showFiles.delete(s.ch); return {}; }));
     const file = await showFiles.get(s.ch);
     const eps = (file[showId] || []).filter(([, t]) => !EXTRA.test(t)).map(([id, t, p]) => ({ type: "yt", id, t, p, ch: s.ch, s: showId }));
     // Add brand-new episodes that are in the 2-hourly feed but not yet in the list.
@@ -239,7 +239,7 @@
   function showCard(s) {
     const c = CH.get(s.ch) || {};
     const last = progress[s.id];
-    return el("a", { class: "shcard", href: "#show/" + s.id },
+    return el("a", { class: "shcard", href: "/show/" + s.id },
       el("span", { class: "shthumb" },
         thumbImg(s.v, ["hq720", "mqdefault", "hqdefault"]),
         el("span", { class: "shcount", text: `${s.n} episodes` }),
@@ -262,7 +262,7 @@
     );
   }
   function chanBubble(c) {
-    return el("a", { class: "chan", href: "#ch/" + c.id },
+    return el("a", { class: "chan", href: "/ch/" + c.id },
       el("span", { class: "ring" }, el("img", { src: c.img, alt: "", loading: "lazy", referrerpolicy: "no-referrer" })),
       el("span", { class: "t", text: c.name })
     );
@@ -339,7 +339,7 @@
           el("p", { class: "meta", text: [show ? epTag(v.t) : "", ago(v.p), views(v.v), show ? `${show.n} episodes` : c.lang].filter(Boolean).join("  ·  ") }),
           el("div", { class: "hero-cta" },
             el("button", { class: "pill grad", onclick: () => openPlayer(v) }, icon(PLAY, true), "Watch now"),
-            show ? el("a", { class: "pill ghost", href: "#show/" + show.id }, icon(LIST), "All episodes")
+            show ? el("a", { class: "pill ghost", href: "/show/" + show.id }, icon(LIST), "All episodes")
               : el("button", { class: "pill ghost", onclick: () => toggleList(v) }, "+ My List")
           )
         )
@@ -387,26 +387,26 @@
     if (kids) return viewKids(true);
     return [
       hero(["pk", "tr", "web", "cn", "kr", "anime"]),
-      chips([["😂 Funny", "#funny"], ["Pakistani", "#cat/pk"], ["Turkish", "#cat/tr"], ["Web series", "#cat/web"], ["Chinese", "#cat/cn"], ["Korean", "#cat/kr"], ["Anime", "#cat/anime"], ["Cartoons", "#cat/toons"], ["Kids", "#kids"], ["Movies", "#movies"], ["Shows", "#shows"], ["Shorts", "#shorts"]]),
+      chips([["😂 Funny", "/funny"], ["Pakistani", "/cat/pk"], ["Turkish", "/cat/tr"], ["Web series", "/cat/web"], ["Chinese", "/cat/cn"], ["Korean", "/cat/kr"], ["Anime", "/cat/anime"], ["Cartoons", "/cat/toons"], ["Kids", "/kids"], ["Movies", "/movies"], ["Shows", "/shows"], ["Shorts", "/shorts"]]),
       recentRow(),
       row("New episodes today", { live: true, big: true }, latest(DRAMA_CATS, 16, 2, { noPromo: true })),
       row("Top 10 this week", { rank: true }, trending([...DRAMA_CATS, "shows", "funny"], 10)),
-      row("Pakistani dramas", { link: "#cat/pk" }, showsIn(["pk"], 20)),
-      row("Funny shorts 😂", { link: "#funny" }, latest(isFunny, 20, 3, { shorts: true })),
+      row("Pakistani dramas", { link: "/cat/pk" }, showsIn(["pk"], 20)),
+      row("Funny shorts 😂", { link: "/funny" }, latest(isFunny, 20, 3, { shorts: true })),
       row("Trending this week", { sub: "Most watched" }, trending([...DRAMA_CATS, "movies", "toons"])),
-      row("Funny videos", { link: "#funny" }, latest(isFunny, 20, 2, { noPromo: true })),
-      row("Turkish dramas in Urdu", { link: "#cat/tr" }, showsIn(["tr"], 20)),
-      row("Free full movies", { link: "#movies" }, latest(["movies"], 20, 10)),
-      row("TV & game shows", { link: "#shows" }, latest(["shows"], 20, 2, { noPromo: true })),
-      row("Cooking", { link: "#cat/cooking" }, latest(["cooking"], 20, 3)),
-      row("Vlogs", { link: "#cat/vlogs" }, latest(["vlogs"], 20, 3)),
-      row("Chinese dramas", { link: "#cat/cn" }, showsIn(["cn"], 20)),
-      row("Korean dramas", { link: "#cat/kr" }, showsIn(["kr"], 20)),
-      row("Web series", { link: "#cat/web" }, showsIn(["web"], 20)),
-      row("Shorts", { link: "#shorts" }, latest(["pk", "tr", "cn", "kr", "toons"], 16, 3, { shorts: true })),
-      row("Anime", { link: "#cat/anime" }, showsIn(["anime"], 20)),
-      row("Cartoons for everyone", { link: "#cat/toons" }, showsIn(["toons"], 20)),
-      row("For little kids", { link: "#kids" }, showsIn(["kids"], 20)),
+      row("Funny videos", { link: "/funny" }, latest(isFunny, 20, 2, { noPromo: true })),
+      row("Turkish dramas in Urdu", { link: "/cat/tr" }, showsIn(["tr"], 20)),
+      row("Free full movies", { link: "/movies" }, latest(["movies"], 20, 10)),
+      row("TV & game shows", { link: "/shows" }, latest(["shows"], 20, 2, { noPromo: true })),
+      row("Cooking", { link: "/cat/cooking" }, latest(["cooking"], 20, 3)),
+      row("Vlogs", { link: "/cat/vlogs" }, latest(["vlogs"], 20, 3)),
+      row("Chinese dramas", { link: "/cat/cn" }, showsIn(["cn"], 20)),
+      row("Korean dramas", { link: "/cat/kr" }, showsIn(["kr"], 20)),
+      row("Web series", { link: "/cat/web" }, showsIn(["web"], 20)),
+      row("Shorts", { link: "/shorts" }, latest(["pk", "tr", "cn", "kr", "toons"], 16, 3, { shorts: true })),
+      row("Anime", { link: "/cat/anime" }, showsIn(["anime"], 20)),
+      row("Cartoons for everyone", { link: "/cat/toons" }, showsIn(["toons"], 20)),
+      row("For little kids", { link: "/kids" }, showsIn(["kids"], 20)),
       chanRow("All channels", Object.keys(CATS)),
       tmdbKey ? row("Trending worldwide", { sub: "Trailers" }, () => tmdb("trending/all/week").then(d => tmdbItems(d.results))) : null,
       updatedNote()
@@ -415,18 +415,18 @@
   function viewDramas() {
     return [
       ...pageHead("Dramas", "Every drama with its full episode list. New episodes are added every 2 hours."),
-      chips(DRAMA_CATS.map(c => [CATS[c].replace(/ dramas?| in Urdu/g, ""), "#cat/" + c])),
+      chips(DRAMA_CATS.map(c => [CATS[c].replace(/ dramas?| in Urdu/g, ""), "/cat/" + c])),
       ...DRAMA_CATS.flatMap(cat => [
-        row(CATS[cat], { link: "#cat/" + cat }, showsIn([cat], 20)),
+        row(CATS[cat], { link: "/cat/" + cat }, showsIn([cat], 20)),
         row("Latest " + CATS[cat].toLowerCase().replace(/^(\w+) (dramas)/, "$1 episodes"), { live: true }, latest([cat], 20, 6, { noPromo: true }))
       ]),
-      row("Drama shorts", { link: "#shorts" }, latest(["pk", "tr", "cn", "kr"], 16, 3, { shorts: true })),
+      row("Drama shorts", { link: "/shorts" }, latest(["pk", "tr", "cn", "kr"], 16, 3, { shorts: true })),
       updatedNote()
     ];
   }
   function viewCategory(cat) {
     if (!CATS[cat] || (kids && !KID_CATS.includes(cat))) return viewHome();
-    if (cat === "movies") { location.replace("#movies"); return []; }
+    if (cat === "movies") { setTimeout(() => navigate("/movies", true)); return []; }
     const list = showsIn([cat], 500);
     return [
       ...pageHead(CATS[cat], `${list.length} series · newest first`),
@@ -442,8 +442,8 @@
       asHome ? recentRow() : null,
       chanRow("Kids channels", KID_CATS),
       row("New cartoons", { live: true, big: true }, latest(["toons"], 16, 3)),
-      row("Cartoon series", { link: "#cat/toons" }, showsIn(["toons"], 24)),
-      row("Little kids series", { link: "#cat/kids" }, showsIn(["kids"], 24)),
+      row("Cartoon series", { link: "/cat/toons" }, showsIn(["toons"], 24)),
+      row("Little kids series", { link: "/cat/kids" }, showsIn(["kids"], 24)),
       row("For little kids", {}, latest(["kids"], 20, 3)),
       row("Kids shorts", {}, latest(KID_CATS, 16, 2, { shorts: true })),
       updatedNote()
@@ -482,14 +482,14 @@
   function viewShowsTab() {
     return [
       ...pageHead("Shows", "Talk shows, game shows, cooking and vlogs from Pakistan, India and around the world."),
-      chips([["TV & game shows", "#cat/shows"], ["Cooking", "#cat/cooking"], ["Vlogs", "#cat/vlogs"]]),
+      chips([["TV & game shows", "/cat/shows"], ["Cooking", "/cat/cooking"], ["Vlogs", "/cat/vlogs"]]),
       row("New in TV & game shows", { live: true, big: true }, latest(["shows"], 20, 2, { noPromo: true })),
-      row("Show series", { link: "#cat/shows" }, showsIn(["shows"], 24)),
+      row("Show series", { link: "/cat/shows" }, showsIn(["shows"], 24)),
       chanRow("Show channels", ["shows"]),
-      row("Cooking", { live: true, link: "#cat/cooking" }, latest(["cooking"], 20, 3)),
+      row("Cooking", { live: true, link: "/cat/cooking" }, latest(["cooking"], 20, 3)),
       row("Cooking series", {}, showsIn(["cooking"], 20)),
       chanRow("Cooking channels", ["cooking"]),
-      row("Vlogs", { live: true, link: "#cat/vlogs" }, latest(["vlogs"], 20, 3)),
+      row("Vlogs", { live: true, link: "/cat/vlogs" }, latest(["vlogs"], 20, 3)),
       chanRow("Vloggers", ["vlogs"]),
       row("Show shorts", {}, latest(SHOW_CATS, 16, 2, { shorts: true })),
       updatedNote()
@@ -585,7 +585,7 @@
   /* ---------- show page (full episode list) ---------- */
   function viewShow(id) {
     const s = SHOW.get(id);
-    if (!allowedShow(s)) return [...pageHead("Not found"), el("div", { class: "empty" }, el("b", { text: "This series is not available" }), el("a", { class: "pill sm", href: "#home", text: "Go home" }))];
+    if (!allowedShow(s)) return [...pageHead("Not found"), el("div", { class: "empty" }, el("b", { text: "This series is not available" }), el("a", { class: "pill sm", href: "/", text: "Go home" }))];
     const c = CH.get(s.ch) || {};
     document.title = `${s.t} · AD Movie`;
     const token = renderToken;
@@ -596,7 +596,7 @@
     const head = el("section", { class: "show-hero" },
       thumbImg(s.v, ["maxresdefault", "hq720", "hqdefault"]),
       el("div", { class: "show-body" },
-        el("a", { class: "hero-chan", href: "#ch/" + c.id }, el("img", { src: c.img, alt: "", referrerpolicy: "no-referrer" }), c.name),
+        el("a", { class: "hero-chan", href: "/ch/" + c.id }, el("img", { src: c.img, alt: "", referrerpolicy: "no-referrer" }), c.name),
         el("h1", { text: s.t }),
         el("p", { class: "meta" }, countEl, ` · ${CATS[s.cat]}`, s.last ? ` · Updated ${ago(s.last)}` : ""),
         ctas));
@@ -664,15 +664,15 @@
   };
   // Sections of the app, so a search like "funny" or "cartoon" also offers the matching page.
   const SECTIONS = [
-    ["😂 Funny", "#funny", "funny comedy mazahiya mazaq hasi hansi prank fail vines jokes"],
-    ["Shorts", "#shorts", "shorts short reels clips"], ["Movies", "#movies", "movie movies film films full"],
-    ["Dramas", "#dramas", "drama dramas serial episode"], ["Pakistani dramas", "#cat/pk", "pakistani pakistan urdu"],
-    ["Turkish dramas", "#cat/tr", "turkish ertugrul turkey"], ["Korean dramas", "#cat/kr", "korean kdrama k-drama korea"],
-    ["Chinese dramas", "#cat/cn", "chinese cdrama c-drama china"], ["Web series", "#cat/web", "web series webseries hindi"],
-    ["Anime", "#cat/anime", "anime"], ["Cartoons", "#cat/toons", "cartoon cartoons toons tom jerry"],
-    ["Kids", "#kids", "kids bachon bachay children rhymes"], ["Shows", "#shows", "show shows talk game"],
-    ["Cooking", "#cat/cooking", "cooking recipe recipes khana food"], ["Vlogs", "#cat/vlogs", "vlog vlogs travel"],
-    ["My List", "#mylist", "list saved favourite favorite"]
+    ["😂 Funny", "/funny", "funny comedy mazahiya mazaq hasi hansi prank fail vines jokes"],
+    ["Shorts", "/shorts", "shorts short reels clips"], ["Movies", "/movies", "movie movies film films full"],
+    ["Dramas", "/dramas", "drama dramas serial episode"], ["Pakistani dramas", "/cat/pk", "pakistani pakistan urdu"],
+    ["Turkish dramas", "/cat/tr", "turkish ertugrul turkey"], ["Korean dramas", "/cat/kr", "korean kdrama k-drama korea"],
+    ["Chinese dramas", "/cat/cn", "chinese cdrama c-drama china"], ["Web series", "/cat/web", "web series webseries hindi"],
+    ["Anime", "/cat/anime", "anime"], ["Cartoons", "/cat/toons", "cartoon cartoons toons tom jerry"],
+    ["Kids", "/kids", "kids bachon bachay children rhymes"], ["Shows", "/shows", "show shows talk game"],
+    ["Cooking", "/cat/cooking", "cooking recipe recipes khana food"], ["Vlogs", "/cat/vlogs", "vlog vlogs travel"],
+    ["My List", "/mylist", "list saved favourite favorite"]
   ];
   function chanText(c) { return c ? norm(`${c.name} ${c.lang} ${CATS[c.cat]} ${c.cat}`) : ""; }
   function matchScore(words, title, extra) {
@@ -698,7 +698,7 @@
     const chans = FEED.channels.filter(c => allowedCh(c) && matchScore(words, norm(c.name), chanText(c)) > 0);
     const shows = rank(SHOWS, s => s.t, s => s.ch, textWords.length ? textWords : words).slice(0, 30);
     const sections = SECTIONS.filter(([, h, k]) => {
-      if (kids && !["#kids", "#cat/toons", "#shorts", "#mylist"].includes(h)) return false;
+      if (kids && !["/kids", "/cat/toons", "/shorts", "/mylist"].includes(h)) return false;
       const keys = k.split(" ");
       return words.some(w => w.length >= 3 && keys.some(x => x.startsWith(w)));
     });
@@ -757,20 +757,39 @@
     else { navIdx += 1; history.replaceState({ ...st, i: navIdx }, ""); }
   }
   function goBack() {
-    if (searching && !location.hash.startsWith("#search/")) { $("#searchClose").click(); return; }
-    if (navIdx > 1) history.back(); else location.hash = "home";
+    if (searching && !location.pathname.startsWith("/search/")) { $("#searchClose").click(); return; }
+    if (navIdx > 1) history.back(); else navigate("/");
   }
   backBtn.addEventListener("click", goBack);
   function setBack(show) { backBtn.hidden = !show; topbar.classList.toggle("has-back", show); }
+
+  // Clean page links (/funny, /show/<id>) instead of #funny. Vercel sends every path to index.html.
+  function navigate(path, replace) {
+    if (!replace && path === location.pathname) { route(); return; }
+    const st = { i: replace ? navIdx : navIdx + 1 };
+    if (replace) history.replaceState(st, "", path); else history.pushState(st, "", path);
+    route();
+  }
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest && e.target.closest('a[href^="/"]');
+    if (!a || a.target === "_blank" || a.getAttribute("href").startsWith("//")) return;
+    e.preventDefault();
+    navigate(a.getAttribute("href"));
+  });
+  // Old links like /#funny or /#show/<id> still work: turn them into the clean path.
+  if (location.hash.length > 1 && /^#[a-z]/.test(location.hash)) history.replaceState(null, "", "/" + location.hash.slice(1) + location.search);
 
   function route() {
     if (!FEED) return;
     stampHistory();
     searching = false;
-    let [tab, arg] = (location.hash || "#home").slice(1).split("/");
+    let [tab, arg] = location.pathname.replace(/^\/+/, "").split("/");
+    tab = tab || "home";
     arg = arg && decodeURIComponent(arg);
+    if (tab !== "search") bar.hidden = true;
     if (tab === "search" && arg) { input.value = arg; bar.hidden = false; setBack(true); viewSearch(arg); onScroll(); return; }
-    if (tab === "v" && arg) { openShared(arg); tab = "home"; }
+    if (tab === "v" && arg) { openShared(arg); tab = "home"; history.replaceState(history.state, "", "/"); }
     if (!ROUTES[tab] && !["ch", "show", "cat"].includes(tab)) tab = "home";
     if (kids && !KID_ROUTES.includes(tab)) tab = "kids";
     currentTab = tab;
@@ -804,7 +823,7 @@
     upTitle: $("#upNext h4"), upList: $("#upList"), prev: $("#prevBtn"), next: $("#nextBtn"), show: $("#showBtn"),
     share: $("#shareBtn"), overlay: $("#nextOverlay"), overlayText: $("#nextOverlayText")
   };
-  let current = null, queue = [], autoTimer = null;
+  let current = null, queue = [], autoTimer = null, skipPop = false;
 
   async function openPlayer(it, eps) {
     if (it.short && it.type === "yt") return openReels(it);
@@ -912,9 +931,9 @@
     if (P.root.hidden) return;
     cancelAutoNext();
     P.root.hidden = true; P.frame.src = "about:blank"; document.body.style.overflow = ""; current = null;
-    if (!fromPop && history.state && history.state.player) history.back();
+    if (!fromPop && history.state && history.state.player) { skipPop = true; history.back(); }
     // Refresh ✓ marks and "Continue" on the page underneath.
-    if (["show", "home", "mylist"].includes(currentTab)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
+    if (!searching && ["show", "home", "mylist"].includes(currentTab)) { const y = window.scrollY; route(); window.scrollTo(0, y); }
   }
   /* ---------- shorts viewer (vertical swipe feed) ----------
      One short fills the screen. Swipe up/down on mobile, or use the mouse wheel / trackpad,
@@ -964,7 +983,7 @@
         el("div", { class: "reel-state" }, icon(PLAY, true)),
         el("button", { class: "reel-sound", hidden: true, onclick: (e) => { e.stopPropagation(); reelMuted = false; reelCmd("unMute"); reelCmd("playVideo"); e.currentTarget.hidden = true; } }, "🔇 Tap for sound"),
         el("div", { class: "reel-info" },
-          c.id ? el("a", { class: "reel-chan", href: "#ch/" + c.id, onclick: (e) => { e.preventDefault(); closeReels(); setTimeout(() => { location.hash = "ch/" + c.id; }, 60); } },
+          c.id ? el("a", { class: "reel-chan", href: "/ch/" + c.id, onclick: (e) => { e.preventDefault(); closeReels(); setTimeout(() => navigate("/ch/" + c.id), 60); } },
             c.img ? el("img", { src: c.img, alt: "", referrerpolicy: "no-referrer" }) : null, el("b", { text: c.name || "" })) : null,
           el("p", { text: v.t })),
         el("div", { class: "reel-actions" },
@@ -1041,7 +1060,7 @@
     dropReelFrames([]); reelFrame = null;
     R.root.hidden = true; R.track.replaceChildren(); reelIdx = -1;
     document.body.style.overflow = "";
-    if (!fromPop && history.state && history.state.reels) history.back();
+    if (!fromPop && history.state && history.state.reels) { skipPop = true; history.back(); }
   }
   window.addEventListener("message", (e) => {
     if (!reelFrame || e.source !== reelFrame.contentWindow || !/^(www\.)?youtube(-nocookie)?\.com$/.test(new URL(e.origin || "http://x").hostname)) return;
@@ -1094,13 +1113,19 @@
   function updateListBtn() { const t = listTarget(); P.list.textContent = t && inList(t) ? "✓ My List" : "+ My List"; }
 
   P.list.addEventListener("click", () => { const t = listTarget(); if (t) { toggleList(t); updateListBtn(); } });
-  P.chan.addEventListener("click", () => { const id = current && current.ch; closePlayer(); if (id) setTimeout(() => { location.hash = "ch/" + id; }, 60); });
-  P.show.addEventListener("click", () => { const id = current && current.s; closePlayer(); if (id) setTimeout(() => { location.hash = "show/" + id; }, 60); });
+  P.chan.addEventListener("click", () => { const id = current && current.ch; closePlayer(); if (id) setTimeout(() => navigate("/ch/" + id), 60); });
+  P.show.addEventListener("click", () => { const id = current && current.s; closePlayer(); if (id) setTimeout(() => navigate("/show/" + id), 60); });
   P.share.addEventListener("click", () => { if (!current) return; current.s && SHOW.has(current.s) ? share(SHOW.get(current.s).t, "show/" + current.s) : share(current.t, "v/" + current.id); });
   P.prev.addEventListener("click", () => step(-1));
   P.next.addEventListener("click", () => step(1));
   $("#playerClose").addEventListener("click", () => closePlayer());
-  window.addEventListener("popstate", () => { if (!P.root.hidden) closePlayer(true); if (!R.root.hidden) closeReels(true); });
+  // Back/forward: close an open overlay first; otherwise show the page for the new path.
+  window.addEventListener("popstate", () => {
+    if (skipPop) { skipPop = false; return; }
+    if (!P.root.hidden) { closePlayer(true); return; }
+    if (!R.root.hidden) { closeReels(true); return; }
+    route();
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!SUP.hidden) { closeSupport(); return; } closeReels(); closePlayer(); closeSettings(); } });
 
   /* ---------- search bar ---------- */
@@ -1109,7 +1134,7 @@
   $("#searchBtn").addEventListener("click", () => { bar.hidden = false; topbar.classList.add("solid"); input.focus(); });
   $("#searchClose").addEventListener("click", () => {
     bar.hidden = true; input.value = "";
-    if (location.hash.startsWith("#search/")) location.hash = "home"; else route();
+    if (location.pathname.startsWith("/search/")) navigate("/"); else route();
   });
   input.addEventListener("input", () => {
     clearTimeout(searchTimer);
@@ -1144,7 +1169,7 @@
     kids = want; tmdbKey = $("#tmdbKey").value.trim();
     store.set("adm_kids", kids); store.set("adm_tmdb", tmdbKey);
     closeSettings(); toast(kids ? "Kids mode on" : "Settings saved");
-    location.hash = "home"; route();
+    navigate("/");
   });
   pinRow.hidden = false;
 
@@ -1163,7 +1188,7 @@
     if (!m || !crypto.subtle) return;
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(decodeURIComponent(m[1])));
     const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-    history.replaceState(history.state, "", location.pathname + location.hash);
+    history.replaceState(history.state, "", location.pathname);
     if (hex === FAMILY_HASH) { store.set("adm_family", true); toast("Family phone ✓ Support popup band"); }
     else toast("Family code ghalat hai");
   })();
@@ -1194,7 +1219,6 @@
   });
   $("#supportOpen").addEventListener("click", () => { closeSettings(); openSupport(); });
 
-  window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#search/")) bar.hidden = true; route(); });
   window.addEventListener("online", () => { if (!FEED) start(); });
 
   function start() {
@@ -1207,6 +1231,6 @@
   start();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 })();
