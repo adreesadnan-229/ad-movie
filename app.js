@@ -1221,6 +1221,52 @@
 
   window.addEventListener("online", () => { if (!FEED) start(); });
 
+  /* ---------- "Download app" button (install as an app) ----------
+     Chrome / Edge / Samsung Internet on Android and computers: the button opens the
+     browser's own install popup. iPhone and other browsers can't do that, so the
+     button shows the 2-3 steps to add it to the home screen instead.
+     The button hides itself once the app is installed or opened as an app. */
+  const installBtn = $("#installBtn"), IS = $("#installSheet");
+  let installEvt = null;
+  const isApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = /android/i.test(ua);
+  installBtn.hidden = isApp();
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; if (!isApp()) installBtn.hidden = false; });
+  window.addEventListener("appinstalled", () => { installEvt = null; installBtn.hidden = true; IS.hidden = true; toast("AD Movie install ho gayi ✓ Home screen dekhein"); });
+  function installSteps() {
+    // "<b>x</b>" marks bold words; built with text nodes, no innerHTML.
+    const li = (t) => el("li", {}, t.split(/<\/?b>/).map((part, i) => i % 2 ? el("b", { text: part }) : part));
+    if (isIOS) return [
+      li("Safari mein neeche <b>Share</b> button (⬆️ wala dabba) dabayein"),
+      li("Neeche scroll karke <b>Add to Home Screen</b> chunein"),
+      li("Upar <b>Add</b> dabayein, app home screen par aa jayegi")];
+    if (isAndroid) return [
+      li("Yeh page <b>Chrome</b> mein kholein"),
+      li("Upar right par <b>⋮</b> (teen dots) dabayein"),
+      li("<b>Install app</b> ya <b>Add to Home screen</b> dabayein, phir <b>Install</b>")];
+    return [
+      li("<b>Chrome</b> ya <b>Edge</b> mein yeh page kholein"),
+      li("Address bar ke right side par <b>install icon</b> (⊕ / 🖥️) dabayein, ya <b>⋮</b> menu kholein"),
+      li("<b>Install AD Movie</b> par click karein")];
+  }
+  installBtn.addEventListener("click", async () => {
+    if (installEvt) {
+      const e = installEvt; installEvt = null;
+      e.prompt();
+      try { const { outcome } = await e.userChoice; if (outcome === "accepted") installBtn.hidden = true; } catch (err) {}
+      return;
+    }
+    $("#installSteps").replaceChildren(...installSteps());
+    IS.hidden = false;
+  });
+  const closeInstall = () => { IS.hidden = true; };
+  $("#installClose").addEventListener("click", closeInstall);
+  $("#installOk").addEventListener("click", closeInstall);
+  IS.addEventListener("click", (e) => { if (e.target === IS) closeInstall(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInstall(); });
+
   function start() {
     view.replaceChildren(el("div", { class: "rail", style: "padding-top:90px" }, [0, 1, 2].map(() => el("div", { class: "vcard skeleton" }, el("span", { class: "vthumb" })))));
     loadData().then(route).catch(() => {
