@@ -972,17 +972,15 @@
           el("button", { class: "reel-act", "aria-label": "Share", onclick: (e) => { e.stopPropagation(); share(v.t, "v/" + v.id); } }, icon(SHARE), el("small", { text: "Share" })),
           el("a", { class: "reel-act", href: `https://www.youtube.com/shorts/${v.id}`, target: "_blank", rel: "noopener", "aria-label": "Open on YouTube" }, el("span", { class: "ra-ic yt", text: "▶" }), el("small", { text: "YouTube" })))));
   }
-  function activateReel(i) {
-    if (i === reelIdx || !reelList[i]) return;
-    const slides = R.track.children;
-    if (reelFrame) { reelFrame.remove(); reelFrame = null; }
-    if (slides[reelIdx]) slides[reelIdx].classList.remove("on", "paused");
-    reelIdx = i;
-    const v = reelList[i], slide = slides[i];
-    slide.classList.add("on"); slide.classList.remove("paused");
-    reelPlaying = false; reelHeard = false;
-    const frame = reelFrame = el("iframe", {
-      src: `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0&controls=0&loop=1&playlist=${v.id}&modestbranding=1&enablejsapi=1${reelMuted ? "&mute=1" : ""}&origin=${encodeURIComponent(location.origin)}`,
+  // Players live in a small window around the short on screen: the current one plays,
+  // the next one is already loaded (paused) so swiping to it starts almost instantly.
+  const reelFrames = new Map();     // slide index -> iframe
+  let preloadTimer = null;
+  function makeReelFrame(i, autoplay) {
+    const v = reelList[i], slide = R.track.children[i];
+    if (!v || !slide) return null;
+    const frame = el("iframe", {
+      src: `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=${autoplay ? 1 : 0}&playsinline=1&rel=0&controls=0&loop=1&playlist=${v.id}&modestbranding=1&iv_load_policy=3&enablejsapi=1${reelMuted ? "&mute=1" : ""}&origin=${encodeURIComponent(location.origin)}`,
       title: v.t, allow: "autoplay; encrypted-media; picture-in-picture", referrerpolicy: "strict-origin-when-cross-origin"
     });
     frame.addEventListener("load", () => {
@@ -990,6 +988,32 @@
       reelCmd("addEventListener", ["onStateChange"], frame);
     });
     slide.querySelector(".reel-player").append(frame);
+    reelFrames.set(i, frame);
+    return frame;
+  }
+  function dropReelFrames(keep) {
+    for (const [i, f] of reelFrames) if (!keep.includes(i)) { f.remove(); reelFrames.delete(i); R.track.children[i]?.classList.remove("playing"); }
+  }
+  function activateReel(i) {
+    if (i === reelIdx || !reelList[i]) return;
+    const slides = R.track.children;
+    if (reelFrame) reelCmd("pauseVideo");
+    if (slides[reelIdx]) slides[reelIdx].classList.remove("on", "paused");
+    dropReelFrames([i - 1, i, i + 1]);
+    reelIdx = i;
+    const v = reelList[i], slide = slides[i];
+    slide.classList.add("on"); slide.classList.remove("paused");
+    reelPlaying = false; reelHeard = false;
+    const pre = reelFrames.get(i);
+    if (pre) {                                   // already loaded: just start it
+      reelFrame = pre;
+      reelCmd(reelMuted ? "mute" : "unMute"); reelCmd("seekTo", [0, true]); reelCmd("playVideo");
+    } else reelFrame = makeReelFrame(i, true);
+    const frame = reelFrame;
+    // Show the thumbnail until the video really plays (no black flash); never hide it for longer than 3 s.
+    setTimeout(() => { if (reelFrame === frame) slide.classList.add("playing"); }, 3000);
+    clearTimeout(preloadTimer);
+    preloadTimer = setTimeout(() => { if (reelIdx === i && !reelFrames.has(i + 1)) makeReelFrame(i + 1, false); }, 1200);
     markWatched(v); addRecent(v);
     // If the browser blocks autoplay with sound (the player answers but is not playing),
     // play muted and offer "Tap for sound".
@@ -1012,9 +1036,9 @@
   }
   function closeReels(fromPop) {
     if (R.root.hidden) return;
-    clearTimeout(reelCheck);
+    clearTimeout(reelCheck); clearTimeout(preloadTimer);
     if (reelObs) reelObs.disconnect();
-    if (reelFrame) { reelFrame.remove(); reelFrame = null; }
+    dropReelFrames([]); reelFrame = null;
     R.root.hidden = true; R.track.replaceChildren(); reelIdx = -1;
     document.body.style.overflow = "";
     if (!fromPop && history.state && history.state.reels) history.back();
@@ -1024,7 +1048,7 @@
     let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (err) { return; }
     reelHeard = true;
     const state = d && (d.event === "onStateChange" ? d.info : d.info && d.info.playerState);
-    if (state === 1) { reelPlaying = true; R.track.children[reelIdx]?.classList.remove("paused"); }
+    if (state === 1) { reelPlaying = true; R.track.children[reelIdx]?.classList.remove("paused"); R.track.children[reelIdx]?.classList.add("playing"); }
     else if (state === 2) { reelPlaying = false; R.track.children[reelIdx]?.classList.add("paused"); }
     else if (state === 0) { reelCmd("seekTo", [0, true]); reelCmd("playVideo"); }   // loop like Reels
   });
