@@ -10,6 +10,7 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
   // Network first so updates show quickly; fall back to cache offline.
   e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }   // don't cache error pages
+    return r;
   }).catch(() => caches.match(e.request).then(r => r || caches.match("index.html"))));
 });

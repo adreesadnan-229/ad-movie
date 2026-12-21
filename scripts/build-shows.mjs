@@ -4,7 +4,7 @@
 //   data/shows.json            index of shows  [{ id, t, ch, cat, n, v, last }]
 //   data/shows/<channelId>.json { <playlistId>: [[videoId, title, publishedAt], ...] }
 //   data/movies.json           [{ id, t, p, ch }]
-import { writeFile, mkdir, readdir, unlink } from "node:fs/promises";
+import { writeFile, readFile, mkdir, readdir, unlink } from "node:fs/promises";
 import { CHANNELS } from "./channels.mjs";
 
 const KEY = process.env.YT_API_KEY;
@@ -82,8 +82,15 @@ await mkdir("data/shows", { recursive: true });
 const index = [], movies = [];
 const dropped = new Set();   // shows replaced by a longer duplicate
 const written = new Set();
+// Last good data: a channel that fails (API error or quota) keeps it instead of losing its shows.
+const readOld = async (f, k) => { try { return JSON.parse(await readFile(f, "utf8"))[k] || []; } catch { return []; } };
+const oldIndex = await readOld("data/shows.json", "shows");
+const oldMovies = await readOld("data/movies.json", "movies");
+const failed = new Set();
+let quotaHit = false;
 
 for (const [ch, name, cat] of CHANNELS) {
+  if (quotaHit) { failed.add(ch); continue; }
   try {
     if (cat === "movies") {
       const items = await playlistItems("UU" + ch.slice(2), 6);
@@ -124,9 +131,20 @@ for (const [ch, name, cat] of CHANNELS) {
     console.log(`${name}: ${Object.keys(file).length} shows`);
   } catch (e) {
     console.log(`${name}: error ${e.message}`);
-    if (/quota/i.test(e.message)) break;
+    failed.add(ch);
+    for (let i = index.length - 1; i >= 0; i--) if (index[i].ch === ch) index.splice(i, 1);   // drop half-built shows
+    if (/quota/i.test(e.message)) quotaHit = true;
   }
 }
+
+// Channels that failed keep their old episode files, shows and movies.
+const have = new Set(index.map(x => x.id));
+for (const ch of failed) {
+  written.add(`${ch}.json`);
+  for (const s of oldIndex) if (s.ch === ch && !have.has(s.id)) index.push(s);
+  for (const m of oldMovies) if (m.ch === ch) movies.push(m);
+}
+if (failed.size) console.log(`Kept old data for ${failed.size} channels that failed.`);
 
 // Remove files for channels that no longer have shows.
 for (const f of await readdir("data/shows")) if (!written.has(f)) await unlink(`data/shows/${f}`);
